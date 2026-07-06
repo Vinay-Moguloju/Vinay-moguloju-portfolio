@@ -1,6 +1,0 @@
-apiVersion: v2
-name: order-api
-description: SRE lab Order API with Postgres for local Kubernetes practice
-type: application
-version: 0.1.0
-appVersion: "0.0.1"
