@@ -5,6 +5,10 @@ pipeline {
     REGISTRY = 'localhost:5001'
     IMAGE_NAME = 'order-api'
     ORDER_API_DIR = 'sre-lab/order-api'
+    PG_CONTAINER = "jenkins-order-api-pg-${env.BUILD_NUMBER}"
+    PG_PORT = '5434'
+    DB_HOST = 'host.docker.internal'
+    DB_URL = "jdbc:postgresql://${DB_HOST}:${PG_PORT}/order_api_db"
   }
 
   stages {
@@ -18,15 +22,23 @@ pipeline {
     stage('Start Postgres for tests') {
       steps {
         sh '''
-          docker compose -f "${ORDER_API_DIR}/docker-compose.yml" up -d postgres
-          for i in $(seq 1 20); do
-            if docker compose -f "${ORDER_API_DIR}/docker-compose.yml" exec -T postgres pg_isready -U order_api_user -d order_api_db >/dev/null 2>&1; then
-              echo "Postgres is ready"
+          set -e
+          docker rm -f "${PG_CONTAINER}" 2>/dev/null || true
+          docker run -d --name "${PG_CONTAINER}" \
+            -e POSTGRES_DB=order_api_db \
+            -e POSTGRES_USER=order_api_user \
+            -e POSTGRES_PASSWORD=order_api_pass \
+            -p ${PG_PORT}:5432 \
+            postgres:16-alpine
+          for i in $(seq 1 30); do
+            if docker exec "${PG_CONTAINER}" pg_isready -U order_api_user -d order_api_db >/dev/null 2>&1; then
+              echo "Postgres is ready on ${DB_HOST}:${PG_PORT}"
               exit 0
             fi
             sleep 2
           done
           echo "Postgres did not become ready in time"
+          docker logs "${PG_CONTAINER}" || true
           exit 1
         '''
       }
@@ -35,7 +47,7 @@ pipeline {
     stage('Unit & Integration Tests') {
       steps {
         dir(env.ORDER_API_DIR) {
-          sh 'mvn -B test'
+          sh 'SPRING_DATASOURCE_URL="${DB_URL}" mvn -B test'
         }
       }
     }
@@ -71,7 +83,7 @@ pipeline {
 
   post {
     always {
-      sh 'docker compose -f "${ORDER_API_DIR}/docker-compose.yml" down || true'
+      sh 'docker rm -f "${PG_CONTAINER}" 2>/dev/null || true'
     }
     success {
       echo 'CI pipeline succeeded.'
