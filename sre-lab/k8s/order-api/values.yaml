@@ -1,0 +1,43 @@
+# Default values for QA-style deployment (Phase 3)
+replicaCount: 2
+
+image:
+  repository: order-api
+  tag: local
+  pullPolicy: IfNotPresent
+
+app:
+  failStartup: "false"
+  logLevel: INFO
+
+postgres:
+  image: postgres:16-alpine
+  database: order_api_db
+  username: order_api_user
+  password: order_api_pass
+  storage: 1Gi
+
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /actuator/health/liveness
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /actuator/health/readiness
+    initialDelaySeconds: 20
+    periodSeconds: 5
+    failureThreshold: 3
