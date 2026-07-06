@@ -1,0 +1,17 @@
+# Prod — highest replicas and resources (local lab simulation)
+replicaCount: 3
+
+service:
+  type: NodePort
+  nodePort: 30082
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+app:
+  logLevel: WARN

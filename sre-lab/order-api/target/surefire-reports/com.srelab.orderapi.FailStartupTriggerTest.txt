@@ -1,0 +1,13 @@
+-------------------------------------------------------------------------------
+Test set: com.srelab.orderapi.FailStartupTriggerTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.967 s <<< FAILURE! -- in com.srelab.orderapi.FailStartupTriggerTest
+com.srelab.orderapi.FailStartupTriggerTest.failStartupPreventsApplicationFromStarting -- Time elapsed: 1.966 s <<< FAILURE!
+java.lang.AssertionError: 
+
+Expecting code to raise a throwable.
+	at com.srelab.orderapi.FailStartupTriggerTest.failStartupPreventsApplicationFromStarting(FailStartupTriggerTest.java:12)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1612)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1612)
+
