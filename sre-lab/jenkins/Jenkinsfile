@@ -1,0 +1,83 @@
+pipeline {
+  agent any
+
+  environment {
+    REGISTRY = 'localhost:5001'
+    IMAGE_NAME = 'order-api'
+    ORDER_API_DIR = 'sre-lab/order-api'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+        echo "Building commit: ${env.GIT_COMMIT}"
+      }
+    }
+
+    stage('Start Postgres for tests') {
+      steps {
+        sh '''
+          docker compose -f "${ORDER_API_DIR}/docker-compose.yml" up -d postgres
+          for i in $(seq 1 20); do
+            if docker compose -f "${ORDER_API_DIR}/docker-compose.yml" exec -T postgres pg_isready -U order_api_user -d order_api_db >/dev/null 2>&1; then
+              echo "Postgres is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Postgres did not become ready in time"
+          exit 1
+        '''
+      }
+    }
+
+    stage('Unit & Integration Tests') {
+      steps {
+        dir(env.ORDER_API_DIR) {
+          sh 'mvn -B test'
+        }
+      }
+    }
+
+    stage('Build JAR') {
+      steps {
+        dir(env.ORDER_API_DIR) {
+          sh 'mvn -B -DskipTests package'
+        }
+      }
+    }
+
+    stage('Docker Build & Push') {
+      steps {
+        script {
+          def gitSha = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+          def imageTag = "${env.REGISTRY}/${env.IMAGE_NAME}:${gitSha}-${env.BUILD_NUMBER}"
+          def latestTag = "${env.REGISTRY}/${env.IMAGE_NAME}:latest"
+          sh "docker build -t ${imageTag} -t ${latestTag} ${env.ORDER_API_DIR}"
+          sh "docker push ${imageTag}"
+          sh "docker push ${latestTag}"
+          echo "Pushed ${imageTag}"
+        }
+      }
+    }
+
+    stage('Archive Test Report') {
+      steps {
+        junit testResults: "${env.ORDER_API_DIR}/target/surefire-reports/*.xml", allowEmptyResults: false
+      }
+    }
+  }
+
+  post {
+    always {
+      sh 'docker compose -f "${ORDER_API_DIR}/docker-compose.yml" down || true'
+    }
+    success {
+      echo 'CI pipeline succeeded.'
+    }
+    failure {
+      echo 'CI pipeline failed.'
+    }
+  }
+}
